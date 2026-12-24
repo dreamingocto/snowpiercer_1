@@ -2056,7 +2056,7 @@ const camClr=S=>{if(!g3v||S.C[1]>120){cFt=0;return S}const T=S.T,ru=G.v/60*UPK;l
 const want=()=>{
   const af=Math.min(W*.95,H*1.75),pt=H>W*1.15;let S;
   const look=(C,A,k)=>{const v=sub(A,C),cy=Math.cos(orb.y),sy=Math.sin(orb.y);return[C[0]+v[0]*cy-v[2]*sy,C[1]+v[1]+orb.p*k,C[2]+v[0]*sy+v[2]*cy]};
-  if(view==='cab'){cabZs+=(cabZ-cabZs)*.12;if(Math.abs(cabZ-cabZs)<.002)cabZs=cabZ;const z=cabZs,s=10.1+5.9*z,y=CBF+1.82-.22*z,C=carPt(0,s,0,y);return{C,T:look(C,carPt(0,s+30,0,y-2.7-4.23*z),40),cy:.44+(pt?.15:ML?0:.06)*z,f:Math.max(Math.min(W*(.52+.1*z),H*(.92+(ML?.1:.18)*z)),pt?H*(.4+.12*z):0)}}
+  if(view==='cab'){if(cabK||cabZs!==cabZ&&cabZs%1===0&&GQ>0&&RM&&RM.wm>3&&!cbMv()){const t=performance.now();if(!cabK)cabK=t;if(t-cabK>170&&cabZs!==cabZ){cabZs=cabZ;orb.y=orb.p=0;cabR=0}}else{cabZs+=(cabZ-cabZs)*.12;if(Math.abs(cabZ-cabZs)<.002)cabZs=cabZ}if(cabR){orb.y*=.88;orb.p*=.88;if(drag&&drag.m)cabR=0;else if(Math.hypot(orb.y,orb.p)<.002){orb.y=orb.p=0;cabR=0}}const z=cabZs,s=10.1+5.9*z,y=CBF+1.82-.22*z,C=carPt(0,s,0,y),[f,cy]=cbFC(z);return{C,T:look(C,carPt(0,s+30,0,y-2.7-4.23*z),40),cy,f}}
   if(view==='cap'){if(cpT||!(gxBad&&rmOff))return capCam();const C=carPt(CAP,-9.3,.12,3.36);return{C,T:look(C,carPt(CAP,9.5,-.12,2.2),16),cy:.5,f:Math.max(Math.min(W*.5,H*.9),pt?H*.4:0)}}
   if(view==='adm'){admZs+=(admZ-admZs)*.12;if(Math.abs(admZ-admZs)<.002)admZs=admZ;const z=admZs,C=carPt(ADM,-8.9+5.7*z,0,3.2-.2*z);return{C,T:look(C,carPt(ADM,9.5,0,2.05+.1*z),16),cy:.4,f:Math.max(Math.min(W*.5,H*.9),pt?H*.4:0)}}
   /* 전용칸의 사람들 통로: 벽 너머 내 방은 보이지 않는다 */
@@ -3291,7 +3291,8 @@ const FT=s=>`600 ${Math.max(9,Math.round(s))}px 'IBM Plex Sans KR',sans-serif`;
 const RMH=`#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uR;uniform vec3 uC,uF,uT,uU;uniform vec4 uL,uQ,uE;uniform float uZ;
-layout(location=0) out vec4 oA;layout(location=1) out vec4 oB;layout(location=2) out vec4 oC;layout(location=3) out vec4 oD;
+/* 네 겹을 정수 한 장에 눌러 담는다. 출력이 여러 장이면 처음 그리는 순간 셰이더를 통째로 다시 만드느라 몇 초씩 멈춘다 */
+vec4 oA,oB,oC,oD;layout(location=0) out highp uvec4 oU;uint p4(vec4 v){uvec4 b=uvec4(clamp(v,0.,1.)*255.+.5);return b.x|(b.y<<8)|(b.z<<16)|(b.w<<24);}
 #define Z0 int(uL.w)
 struct Mt{vec3 c,a,d,e,l;float am,fr,rg,gs,gp;bool op;};
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -3308,16 +3309,32 @@ vec3 dr(int i){return .5773*(2.*vec3(float(((i+3)>>1)&1),float((i>>1)&1),float(i
 `;
 /* 광선 하나를 끝까지 따라가는 한 줄기 반복: 물체 찾기 → 면 방향 → 틈새 그늘 → 등마다 그림자 → 비침 */
 const RMT=`
-void main(){
+#ifdef MV
+uniform sampler2D va0,va1,va2,va3,vb0,vb1,vb2,vb3;uniform highp usampler2D uP;uniform vec4 uG,uH,uI,uJ;uniform uvec4 uK;vec4 Ka,Kb,Kc,Kd;
+/* 미리 그려 둔 둘레 그림에 같은 곳이 찍혀 있으면 그 색을 가져온다 */
+void pk(vec3 p,vec4 e,vec4 m,uint x,uint y,sampler2D A,sampler2D B,sampler2D C,sampler2D D){vec3 d=p-e.xyz;float l=length(d);vec2 q=(vec2(atan(d.z,d.x),atan(d.y,length(d.xz)))-m.xy)*m.zw;
+  if(min(q.x,q.y)<=0.||max(q.x,q.y)>=1.)return;int i=int(q.x*8.)+8*int(q.y*6.);if((((i<32?x:y)>>uint(i&31))&1u)==0u)return;
+  vec4 c=textureLod(C,q,0.),a=textureLod(A,q,0.);if(a.a<.3||abs(c.a*c.a*24.-l)>.03+.022*l)return;float w=e.w/a.a;Ka+=w*a;Kb+=w*textureLod(B,q,0.);Kc+=w*c;Kd+=w*textureLod(D,q,0.);}
+#endif
+void mn(){
   float sn=uL.z;vec2 jt=fract(vec2(.7548777,.5698403)*sn+.5),fc=gl_FragCoord.xy-.5+jt,s=vec2(fc.x/uZ,uR.y-fc.y/uZ);
   vec3 ro=uC,rd=normalize(uF*uL.x+uT*(s.x-uR.x*.5)+uU*(uL.y-s.y)),A=vec3(0.),B=A,C=A,D=A,th=vec3(1.),p=ro,n=A,l=A,rf=A,wn=A,lq=A,E=A,S=A,q;
   float al=1.,op=1.,t=.02,u=0.,sh=1.,r=1.,ao=0.,sc=1.,e=0.,id=0.,dz=1.,fz=0.;vec2 o=vec2(1.,8.);int st=0,k=0,b=0,j=0,lk=0,mx=150;
-  Mt m=Mt(A,A,A,A,A,0.,0.,0.,0.,20.,false);q=ro+rd*t;
+  Mt m=Mt(A,A,A,A,A,0.,0.,0.,0.,20.,false);bool kh=false;
+  if(uE.z>0.){vec2 a=uE.xy+fc*uE.zw;rd=vec3(cos(a.y)*cos(a.x),sin(a.y),cos(a.y)*sin(a.x));}
+#ifdef MV
+  Ka=Kb=Kc=Kd=vec4(0.);t=max(t,uintBitsToFloat(texelFetch(uP,ivec2(gl_FragCoord.xy)/8,0).x));
+#endif
+  q=ro+rd*t;
   for(int i=Z0;i<430;i++){
     vec2 h=map(q);
     if(st==0){
       if(h.x>.0004+.0005*t&&t<20.&&k<mx){t+=h.x;q=ro+rd*t;k++;if(win(q)){if(b==0){al=0.;op=0.;}else B+=th*vec3(.82,.9,1.)*1.5;break;}continue;}
-      if(b==0)dz=t/24.;p=q;id=floor(h.y+.5);n=vec3(0.);e=.0008+.0006*t;st=1;k=0;q=p+e*dr(0);continue;}
+      if(b==0)dz=sqrt(t/24.);
+#ifdef MV
+      if(b==0){pk(q,uI,uG,uK.x,uK.y,va0,va1,va2,va3);pk(q,uJ,uH,uK.z,uK.w,vb0,vb1,vb2,vb3);if(Ka.a>0.){kh=true;break;}}
+#endif
+      p=q;id=floor(h.y+.5);n=vec3(0.);e=.0008+.0006*t;st=1;k=0;q=p+e*dr(0);continue;}
     if(st==1){n+=dr(k)*h.x;k++;if(k<4){q=p+e*dr(k);continue;}
       n=normalize(n);if(dot(n,rd)>0.)n=-n;rf=reflect(rd,n);fz=pow(1.-max(dot(n,-rd),0.),5.);ao=0.;sc=1.;st=2;k=0;q=p+n*.025;continue;}
     if(st==2){ao+=(.025+.1*float(k)-h.x)*sc;sc*=.74;k++;if(k<5){q=p+n*(.025+.1*float(k));continue;}
@@ -3337,7 +3354,11 @@ void main(){
     th*=m.fr;ro=p+n*.006;vec3 jj=vec3(hs(fc+sn*7.1),hs(fc.yx+sn*3.7+9.),hs(fc+sn*5.3+31.))-.5;rd=normalize(rf+jj*m.rg);if(dot(rd,n)<.01)rd=normalize(rd+n*.05);
     b=1;st=0;k=0;mx=64;t=.02;q=ro+rd*t;
   }
-  float g=(hs(gl_FragCoord.xy+sn*13.7)-.5)/255.;oA=vec4(sqrt(clamp(A/2.5,0.,1.))+g,1.)*al;oB=vec4((sqrt(clamp(B/2.5,0.,1.))+g)*al,op);oC=vec4((sqrt(clamp(C/2.5,0.,1.))+g)*al,clamp(dz,0.,1.));oD=vec4(sqrt(clamp(D/2.5,0.,1.))+g,1.)*al;}`;
+#ifdef MV
+  if(kh){float k=1./Ka.a;oA=vec4(Ka.rgb*k,1.);oB=Kb*k;oC=vec4(Kc.rgb*k,clamp(dz,0.,1.));oD=vec4(Kd.rgb*k,1.);return;}
+#endif
+  float g=(hs(gl_FragCoord.xy+sn*13.7)-.5)/255.;oA=vec4(sqrt(clamp(A/2.5,0.,1.))+g,1.)*al;oB=vec4((sqrt(clamp(B/2.5,0.,1.))+g)*al,op);oC=vec4((sqrt(clamp(C/2.5,0.,1.))+g)*al,clamp(dz,0.,1.));oD=vec4(sqrt(clamp(D/2.5,0.,1.))+g,1.)*al;}
+void main(){mn();oU=uvec4(p4(oA),p4(oB),p4(oC),p4(oD));}`;
 /* 기관실 */
 const RMCAB=RMH+`#define LN 4
 #define LAC vec3(1.,.975,.93)
@@ -3450,45 +3471,142 @@ Mt mat(vec3 p,vec3 n,float id,float fz,float ao,int b){
     return Mt(c,em,e2,e3,bl,ao*(.26+.1*n.y+.06*smoothstep(2.6,1.,p.y)),fr,rg,gs,gp,onS);}
 `+RMT;
 const RMCMP=`#version 300 es
-precision highp float;uniform sampler2D tA,tB,tC,tD;uniform vec3 wA,wB,wC,wD;uniform vec4 uV;uniform vec2 uS,uD,uL;out vec4 o;
+precision highp float;uniform sampler2D tA,tB,tC,tD;uniform vec3 wA,wB,wC,wD;uniform vec4 uV;uniform vec2 uS,uL;out vec4 o;
 /* 움직이는 동안 쓰는 작은 그림은 이웃 네 곳을 섞어 계단을 지운다 */
 vec4 S(sampler2D t,vec2 u){if(uL.x<=0.)return texture(t,u);return(texture(t,u+uL*vec2(.55,.2))+texture(t,u+uL*vec2(-.2,.55))+texture(t,u+uL*vec2(-.55,-.2))+texture(t,u+uL*vec2(.2,-.55)))*.25;}
-void main(){vec2 u=gl_FragCoord.xy/uS;vec4 a=S(tA,u),b=S(tB,u),c=S(tC,u),d=S(tD,u);float z=c.a*24.;if(z<uD.x||z>=uD.y)discard;vec3 x=(a.rgb*a.rgb*wA+b.rgb*b.rgb*wB+c.rgb*c.rgb*wC+d.rgb*d.rgb*wD)*2.5/max(a.a,.02);
+void main(){vec2 u=gl_FragCoord.xy/uS;vec4 a=S(tA,u),b=S(tB,u),c=S(tC,u),d=S(tD,u);vec3 x=(a.rgb*a.rgb*wA+b.rgb*b.rgb*wB+c.rgb*c.rgb*wC+d.rgb*d.rgb*wD)*2.5/max(a.a,.02);
   x*=1.-uV.x*dot((u-.5)*vec2(1.1,.95),(u-.5)*vec2(1.1,.95))*2.;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);x=pow(clamp(x,0.,1.),vec3(1./2.2));
   x+=(fract(sin(dot(gl_FragCoord.xy+uV.y,vec2(12.9898,78.233)))*43758.5453)-.5)*.014;x=clamp(x,0.,1.)*a.a;o=vec4(x,max(b.a,max(x.r,max(x.g,x.b))));}`;
 let RM=null,rmOff=0;
 const rmInit=()=>{
   const c=document.createElement('canvas');let gl=null;try{gl=c.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'})}catch(e){}if(!gl)return null;
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-  c.addEventListener('webglcontextlost',e=>{e.preventDefault();RM=null;GX=null;rmOff=1});c.addEventListener('webglcontextrestored',()=>{rmOff=0;gxBad=0});return{c,gl,par:gl.getExtension('KHR_parallel_shader_compile'),tq:gl.getExtension('EXT_disjoint_timer_query_webgl2'),pr:{},sets:[],lo:null,tl:30,fc:null,gt:0}};
+  c.addEventListener('webglcontextlost',e=>{e.preventDefault();RM=null;GX=null;rmOff=1});c.addEventListener('webglcontextrestored',()=>{rmOff=0;gxBad=0});return{c,gl,par:gl.getExtension('KHR_parallel_shader_compile'),tq:gl.getExtension('EXT_disjoint_timer_query_webgl2'),pr:{},lo:null,ar:4e4,qs:[],wl:0,wd:16,wc:0}};
 const rmProg=(nm,fs,un,vs)=>{const {gl,pr}=RM;let q=pr[nm];if(q)return q;const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o};q=pr[nm]={p:gl.createProgram(),ok:0,u:{},un,s:[sh(gl.VERTEX_SHADER,vs||'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'),sh(gl.FRAGMENT_SHADER,fs)]};q.s.forEach(s=>gl.attachShader(q.p,s));if(!vs)gl.bindAttribLocation(q.p,0,'a');gl.linkProgram(q.p);return q};
 const rmOk=q=>{if(q.ok)return q.ok>0;const {gl,par}=RM;if(par&&!gl.getProgramParameter(q.p,par.COMPLETION_STATUS_KHR))return false;if(!gl.getProgramParameter(q.p,gl.LINK_STATUS)){console.warn('room',gl.getShaderInfoLog(q.s[0]),gl.getShaderInfoLog(q.s[1]),gl.getProgramInfoLog(q.p));q.ok=-1;return false}q.ok=1;for(const n of q.un)q.u[n]=gl.getUniformLocation(q.p,n);return true};
 const rmSet=(w,h)=>{const {gl}=RM,fb=gl.createFramebuffer(),t=[0,1,2,3].map(()=>{const x=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,x);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);return x});gl.bindFramebuffer(gl.FRAMEBUFFER,fb);t.forEach((x,k)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+k,gl.TEXTURE_2D,x,0));gl.drawBuffers(t.map((_,k)=>gl.COLOR_ATTACHMENT0+k));return{w,h,fb,t,key:'',n:0,y:0,at:0}},
   rmFree=S=>{const {gl}=RM;S.t.forEach(x=>gl.deleteTexture(x));gl.deleteFramebuffer(S.fb)},
-  rmTr=(S,q,V,y0,y1,n)=>{const {gl}=RM,u=q.u;gl.bindFramebuffer(gl.FRAMEBUFFER,S.fb);gl.viewport(0,0,S.w,S.h);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,y0,S.w,y1-y0);gl.useProgram(q.p);
-    gl.uniform2f(u.uR,W,H);gl.uniform3fv(u.uC,V.C);gl.uniform3fv(u.uF,V.F);gl.uniform3fv(u.uT,V.T);gl.uniform3fv(u.uU,V.U);gl.uniform4f(u.uL,V.f,V.h,n,0);gl.uniform1f(u.uZ,S.w/W);gl.uniform4fv(u.uQ,V.q||[0,0,0,0]);if(u.uE)gl.uniform4fv(u.uE,V.e);
+  /* 네 겹을 눌러 담는 정수 그림 한 장. 더 큰 것이 있으면 그대로 쓴다 */
+  rmBuf=(nm,w,h)=>{const {gl}=RM;let B=RM[nm];if(B&&B.w>=w&&B.h>=h)return B;if(B){w=Math.max(w,B.w);h=Math.max(h,B.h);gl.deleteTexture(B.t);gl.deleteFramebuffer(B.fb)}
+    const t=gl.createTexture(),fb=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32UI,w,h);for(const a of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,a,gl.NEAREST);gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return RM[nm]={w,h,t,fb}},
+  /* 광선 셰이더 q로 B의 한 네모를 그린다 */
+  rmTr=(B,q,V,n,x0,y0,x1,y1)=>{const {gl}=RM,u=q.u;gl.bindFramebuffer(gl.FRAMEBUFFER,B.fb);gl.viewport(0,0,B.w,B.h);gl.enable(gl.SCISSOR_TEST);gl.scissor(x0,y0,x1-x0,y1-y0);gl.disable(gl.BLEND);gl.useProgram(q.p);
+    gl.uniform2f(u.uR,W,H);gl.uniform3fv(u.uC,V.C);gl.uniform3fv(u.uF,V.F);gl.uniform3fv(u.uT,V.T);gl.uniform3fv(u.uU,V.U);gl.uniform4f(u.uL,V.f,V.h,n,0);gl.uniform1f(u.uZ,V.z);gl.uniform4fv(u.uE,V.e||[0,0,0,0]);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST)},
+  /* 그 네모를 네 장으로 풀어 S의 (ox,oy) 자리에 옮긴다. n번 겹쳐 그린 자리면 그만큼 옅게 섞는다 */
+  rmUp=(S,B,ox,oy,x0,y0,x1,y1,n)=>{const {gl}=RM,q=RM.pr.cup,u=q.u;gl.bindFramebuffer(gl.FRAMEBUFFER,S.fb);gl.viewport(0,0,S.w,S.h);gl.enable(gl.SCISSOR_TEST);gl.scissor(ox+x0,oy+y0,x1-x0,y1-y0);gl.useProgram(q.p);gl.activeTexture(gl.TEXTURE13);gl.bindTexture(gl.TEXTURE_2D,B.t);gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.uX,13);gl.uniform2i(u.uO,ox,oy);
     if(n){gl.enable(gl.BLEND);gl.blendColor(0,0,0,1/(n+1));gl.blendFunc(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA)}else gl.disable(gl.BLEND);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST)};
-/* V: 방 좌표의 카메라, L: 빛 세 겹의 세기. 준비가 안 됐으면 false */
-const RMU=['uR','uC','uF','uT','uU','uL','uQ','uZ','uE'],rmReady=(nm,fs)=>{if(GQ<1||rmOff||!W)return false;if(!RM){RM=rmInit();if(!RM){rmOff=1;return false}}return rmOk(rmProg('cmp',RMCMP,['tA','tB','tC','tD','wA','wB','wC','wD','uV','uS','uD','uL']))&&rmOk(rmProg(nm,fs,RMU))};
-/* hk: 방 그림을 다 그린 뒤, 화면에 옮기기 전에 할 일 */
-const rmDraw=(nm,V,L,hk)=>{
-  const {c,gl,pr}=RM,q=pr[nm],z=Math.min(DPR/AQS[aqI],GQ>1?1.5:1.25)*Math.max(AQS[aqI],.78),w=Math.round(W*z),h=Math.round(H*z),cw=Math.round(W*DPR),ch=Math.round(H*DPR),key=nm+'|'+[...V.C.map(v=>v.toFixed(3)),...V.F.map(v=>v.toFixed(4)),V.f.toFixed(1),V.h.toFixed(1),(V.e||[]).join(','),w,h].join(','),now=performance.now();
-  if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}if(RM.sw!==w||RM.sh!==h){RM.sw=w;RM.sh=h;RM.sets.forEach(rmFree);RM.sets=[];if(RM.lo)rmFree(RM.lo);RM.lo=null}
-  let S=RM.sets.find(s=>s.key===key),use=null;
-  /* 움직이는 동안 쓰는 작은 그림: 재 둔 속도로 5ms 안에 끝나는 크기 */
-  if(!S||!S.n){const k=RM.slow?.24:RM.tp?clamp(Math.sqrt(5/(RM.tp*w*h)),.26,.62):.34;if(RM.lo&&(k>RM.lk*1.3||k<RM.lk*.72)){rmFree(RM.lo);RM.lo=null}if(!RM.lo){RM.lk=k;RM.lo=rmSet(Math.round(w*k),Math.round(h*k))}if(RM.lo.key!==key){rmTr(RM.lo,q,V,0,RM.lo.h,0);RM.lo.key=key;RM.kt=now}use=RM.lo}
-  if(!S&&now-RM.kt>90){if(RM.sets.length>=(GQ>1?4:3)){RM.sets.sort((a,b)=>a.at-b.at);S=RM.sets.shift();S.n=S.y=0}else S=rmSet(w,h);S.key=key;S.t0=now;RM.sets.push(S)}
-  if(S){S.at=now;const mx=RM.slow?2:GQ>1?10:6,tq=RM.tq;if(S.n<mx){let ok=true;RM.fr=(RM.fr||0)+1;
-      /* 그래픽카드가 쓴 시간에 맞춰 한 번에 그릴 줄 수를 정한다 */
-      if(RM.fc){let ms=-1;if(tq){ok=gl.getQueryParameter(RM.fc,gl.QUERY_RESULT_AVAILABLE);if(ok){ms=gl.getParameter(tq.GPU_DISJOINT_EXT)?-1:gl.getQueryParameter(RM.fc,gl.QUERY_RESULT)/1e6;gl.deleteQuery(RM.fc)}}else{ok=gl.clientWaitSync(RM.fc,0,0)!==gl.TIMEOUT_EXPIRED;if(ok){ms=RM.fr<2?4:7*RM.fr;gl.deleteSync(RM.fc)}}
-        if(ok){RM.fc=null;if(ms>=0){if(tq&&RM.fp){const v=ms/RM.fp;RM.tp=RM.tp?RM.tp+(v-RM.tp)*.2:v}RM.gt+=ms;RM.tl=clamp(Math.round(RM.tl*clamp(7/Math.max(ms,.5),.5,1.7)),10,S.h)}}}
-      if(ok){const y1=Math.min(S.h,S.y+RM.tl);if(tq){RM.fc=gl.createQuery();gl.beginQuery(tq.TIME_ELAPSED_EXT,RM.fc)}rmTr(S,q,V,S.y,y1,S.n);if(tq)gl.endQuery(tq.TIME_ELAPSED_EXT);else RM.fc=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);RM.fr=0;RM.fp=S.w*(y1-S.y);S.y=y1;if(y1>=S.h){S.y=0;S.n++;if(S.n===1&&RM.gt>1600)RM.slow=1;RM.gt=0}}}
-    if(S.n)use=S}RM.cu=use;
-  /* 거리 d0~d1 사이만 그린다: 사람을 사이에 끼워 넣을 때 쓴다 */
-  return(d0=0,d1=99)=>{const m=pr.cmp,u=m.u;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(m.p);gl.uniform2f(u.uD,d0,d1);gl.uniform2f(u.uL,use===RM.lo?1/use.w:0,use===RM.lo?1/use.h:0);use.t.forEach((x,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,x)});gl.uniform1i(u.tA,0);gl.uniform1i(u.tB,1);gl.uniform1i(u.tC,2);gl.uniform1i(u.tD,3);gl.uniform3fv(u.wA,L[0]);gl.uniform3fv(u.wB,L[1]);gl.uniform3fv(u.wC,L[2]);gl.uniform3fv(u.wD,L[3]);gl.uniform4f(u.uV,L[4]||.55,(TN*60)%97,0,0);gl.uniform2f(u.uS,cw,ch);gl.drawArrays(gl.TRIANGLES,0,3);if(hk)hk();
-  g.drawImage(c,0,0,W,H)}};
-/* ---------- engine room (cab view) ---------- */
-let cabZ=1,cabZs=1,spdH=[],spdAt=0,admZ=.5,admZs=.5;
+/* ---------- 기관실 둘레 그림 ----------
+   서 있는 두 자리(뒤쪽 0, 운전석 1)와 그 가운데(2, 성기게)에서 사방을 미리 그려 둔다. 고개를 돌리면 그 그림에서 떠 오고,
+   걸을 때는 지금 자리에서 보이는 곳을 찾아 앞뒤 두 그림의 색을 옮겨 온다 */
+const CBTX=8,CBTY=6,CBPZ=[0,1,.5],
+  /* 둘레 그림에서 지금 보는 쪽을 떠 온다. 아직 못 그린 조각은 vb(작은 그림)로 메운다 */
+  RMCBR=`#version 300 es
+precision highp float;precision highp int;
+uniform sampler2D va0,va1,va2,va3,vb0,vb1,vb2,vb3;uniform vec4 uE,uL;uniform vec3 uF,uT,uU;uniform vec2 uR,uS,uB;uniform uvec2 uV;
+layout(location=0) out vec4 oA;layout(location=1) out vec4 oB;layout(location=2) out vec4 oC;layout(location=3) out vec4 oD;
+vec4 S(sampler2D t,vec2 u){return(textureLod(t,u+uB*vec2(.55,.2),0.)+textureLod(t,u+uB*vec2(-.2,.55),0.)+textureLod(t,u+uB*vec2(-.55,-.2),0.)+textureLod(t,u+uB*vec2(.2,-.55),0.))*.25;}
+void main(){vec2 v=gl_FragCoord.xy/uS,s=vec2(v.x*uR.x,(1.-v.y)*uR.y);vec3 d=uF*uL.x+uT*(s.x-uR.x*.5)+uU*(uL.y-s.y);
+  vec2 q=clamp((vec2(atan(d.z,d.x),atan(d.y,length(d.xz)))-uE.xy)*uE.zw,0.,.99999);int i=int(q.x*8.)+8*int(q.y*6.);
+  if((((i<32?uV.x:uV.y)>>uint(i&31))&1u)>0u){oA=textureLod(va0,q,0.);oB=textureLod(va1,q,0.);oC=textureLod(va2,q,0.);oD=textureLod(va3,q,0.);}
+  else{oA=S(vb0,v);oB=S(vb1,v);oC=S(vb2,v);oD=S(vb3,v);}}`,
+  /* 눌러 담은 그림을 네 장으로 푼다 */
+  RMCUP=`#version 300 es
+precision highp float;precision highp int;precision highp usampler2D;
+uniform usampler2D uX;uniform ivec2 uO;
+layout(location=0) out vec4 oA;layout(location=1) out vec4 oB;layout(location=2) out vec4 oC;layout(location=3) out vec4 oD;
+vec4 u4(uint v){return vec4((uvec4(v)>>uvec4(0,8,16,24))&255u)/255.;}
+void main(){uvec4 v=texelFetch(uX,ivec2(gl_FragCoord.xy)-uO,0);oA=u4(v.x);oB=u4(v.y);oC=u4(v.z);oD=u4(v.w);}`,
+  /* 걸을 때 먼저 돌리는 굵은 광선: 8×8 묶음이 어디까지 비어 있는지 */
+  RMCBP=RMCAB.slice(0,RMCAB.indexOf('float star('))+`void main(){vec2 fc=gl_FragCoord.xy,s=vec2(fc.x/uZ,uR.y-fc.y/uZ);vec3 ro=uC,rd=normalize(uF*uL.x+uT*(s.x-uR.x*.5)+uU*(uL.y-s.y));float t=.02;
+  for(int i=Z0;i<110;i++){vec3 q=ro+rd*t;if(q.x>18.62||t>19.5)break;float h=map(q).x,c=uE.x*(t+.05)+.002;if(h<c)break;t+=max(h-c*.5,.003);}
+  oU=uvec4(floatBitsToUint(clamp(t-.012,0.,19.9)),0u,0u,0u);}`,
+  RMU=['uR','uC','uF','uT','uU','uL','uZ','uE'],
+  rmReady=(nm,fs)=>{if(GQ<1||rmOff||!W)return false;if(!RM){RM=rmInit();if(!RM){rmOff=1;return false}}const a=rmProg('cmp',RMCMP,['tA','tB','tC','tD','wA','wB','wC','wD','uV','uS','uL']),b=rmProg(nm,fs,RMU),c=rmProg('cbr',RMCBR,['va0','va1','va2','va3','vb0','vb1','vb2','vb3','uE','uL','uF','uT','uU','uR','uS','uB','uV']),d=rmProg('cup',RMCUP,['uX','uO']);if(!(rmOk(a)&&rmOk(b)&&rmOk(c)&&rmOk(d)))return false;
+    /* 그래픽카드가 셰이더를 마저 준비할 틈을 주면서, 첫 장면에 몰릴 일을 조금씩 먼저 해 둔다 */
+    const t=performance.now(),s=RM.wm||0;if(s>3)return true;if(!s)RM.wt=t;if(t-RM.wt<s*300)return false;RM.wm=s+1;const [w,h]=cbWH();
+    if(s===1){RM.tn=rmSet(1,1);rmUp(RM.tn,rmBuf('tx',w,h),0,0,0,0,1,1,0)}
+    if(s===2){const c=cabZ>.5?1:0,p=cbPan(c);RM.pn=[null,null,null];RM.pn[c]=p;cbRes(RM.tn,p,p.S,{F:[1,0,0],T:[0,0,1],U:[0,1,0],f:1,h:1})}
+    if(s===3)cbSet('vw',w,h);RM.gl.bindFramebuffer(RM.gl.FRAMEBUFFER,null);return false},
+  /* 방 그림의 크기 */
+  cbWH=()=>{const z=cbZb()*Math.max(AQS[aqI],.78);return[Math.round(W*z),Math.round(H*z)]},
+  /* 걸을 때 쓰는 두 셰이더. 뒤에서 따로 만들 수 있는 컴퓨터에서만 */
+  cbMok=()=>{if(!RM.par||MB)return false;const a=RM.pr.cbp||rmProg('cbp',RMCBP,RMU),b=RM.pr.cbm||rmProg('cbm',RMCAB.replace('#define LN 4','#define LN 4\n#define MV'),[...RMU,'va0','va1','va2','va3','vb0','vb1','vb2','vb3','uP','uG','uH','uI','uJ','uK']);if(!(rmOk(a)&&rmOk(b)))return false;const t=performance.now();if(!RM.mt)RM.mt=t;return t-RM.mt>1200},
+  cbZb=()=>Math.min(DPR/AQS[aqI],GQ>1?1.5:1.25),
+  /* 자리 e에서 고개를 끝까지 돌렸을 때 보이는 범위와, 그것을 담을 그림 크기 */
+  cbSz=e=>{const z=CBPZ[e],[f,cy0]=cbFC(z);let a=9,b=-9,c=9,d=-9;
+    for(const cy of MB?[cy0,cy0-.26]:[cy0])for(const p of [-.25,0,.25]){const F=norm([30,-2.7-4.23*z+p*40,0]);
+      for(let i=0;i<=12;i++)for(let j=0;j<=12;j+=i%12?12:1){const x=(i/12-.5)*W,y=H*(cy-j/12),u=F[0]*f-F[1]*y,w=Math.atan2(x,u),e=Math.atan2(F[1]*f+F[0]*y,Math.hypot(u,x));a=Math.min(a,w);b=Math.max(b,w);c=Math.min(c,e);d=Math.max(d,e)}}
+    a=Math.max(-2.6,a-.8);b=Math.min(2.6,b+.8);c=Math.max(-1.5,c-.08);d=Math.min(1.5,d+.08);
+    const ar=(b-a)*(d-c),mx=Math.min(8192,RM.gl.getParameter(RM.gl.MAX_TEXTURE_SIZE)),px=(MB?[1.5,2.2,3]:[3,7.5,9])[GQ]*1e6*[.8,1,.24][e],k=Math.min(f*cbZb()*1.3,Math.sqrt(px/ar),RM.tp&&RM.jb>9?Math.sqrt(1200/RM.tp/ar):1e9,(mx-CBTX)/(b-a));
+    return{a,b,c,d,k,w:Math.ceil((b-a)*k/CBTX)*CBTX,h:Math.ceil((d-c)*k/CBTY)*CBTY}},
+  cbPan=e=>{const s=cbSz(e),z=CBPZ[e];return{...s,rg:[s.a,s.b,s.c,s.d],S:rmSet(s.w,s.h),e:[s.a,s.c,s.k/s.w,s.k/s.h],n:new Uint8Array(CBTX*CBTY),r:new Int32Array(CBTX*CBTY),b:[0,0],nv:0,v:0,C:[10.1+5.9*z,1.82-.22*z,0]}},
+  cbQ=(p,V,x,y)=>{const a=(x-.5)*W,b=V.h-y*H,d=V.F.map((v,i)=>v*V.f+V.T[i]*a+V.U[i]*b);return[clamp((Math.atan2(d[2],d[0])-p.e[0])*p.e[2]*CBTX,0,CBTX-.01),clamp((Math.atan2(d[1],Math.hypot(d[0],d[2]))-p.e[1])*p.e[3]*CBTY,0,CBTY-.01)]},
+  cbVis=(p,V)=>{const o=new Set();for(let i=0;i<=12;i++)for(let j=0;j<=8;j++){const q=cbQ(p,V,i/12,j/8);o.add((q[0]|0)+CBTX*(q[1]|0))}return o},
+  /* 걷는 자리 z에서 색을 옮겨 올 앞뒤 두 그림과 섞는 비율. 한 번은 다 그려진 것만 쓴다 */
+  cbPr=z=>{const f=e=>{const p=cbGet(e);return p&&!p.n.includes(0)?p:null},a=f(0),b=f(1),m=f(2);return m?z<.5?[a||m,m,z*2]:[m,b||m,z*2-1]:a?[a,b||a,z]:null},
+  cbMv=()=>!!cbPr(cabZs)&&cbMok(),
+  /* 창 크기가 바뀌었을 때: 쓰던 그림(o)이 새 화면도 덮으면, 새 그림이 한 번 다 찰 때까지 그것을 보여 준다 */
+  cbFit=e=>{const PN=RM.pn,p=PN[e];if(!p)return;const o=p.o||p,s=cbSz(e),k=s.k/o.k,ok=!o.n.includes(0)&&s.a>o.rg[0]-.03&&s.b<o.rg[1]+.03&&s.c>o.rg[2]-.03&&s.d<o.rg[3]+.03;if(p.o){rmFree(p.S);PN[e]=o}
+    if(!ok){rmFree(o.S);PN[e]=null}else if(k<.72||k>1.1){PN[e]=cbPan(e);PN[e].o=o}},
+  cbGet=e=>{const p=RM.pn[e];if(!p||!p.o)return p;if(p.n.includes(0))return p.o;rmFree(p.o.S);p.o=null;return p},
+  /* 앞서 시킨 일이 끝났는지 보고, 걸린 시간에 맞춰 다음에 그릴 넓이를 정한다 */
+  cbTick=()=>{const {gl,tq,qs}=RM;for(const o of qs)o.f++;
+    while(qs.length){const o=qs[0];let ms=-1;if(tq){if(!gl.getQueryParameter(o.q,gl.QUERY_RESULT_AVAILABLE))break;if(!gl.getParameter(tq.GPU_DISJOINT_EXT))ms=gl.getQueryParameter(o.q,gl.QUERY_RESULT)/1e6;gl.deleteQuery(o.q)}else{if(gl.getSyncParameter(o.q,gl.SYNC_STATUS)!==gl.SIGNALED)break;ms=o.f<3?4:7*o.f;gl.deleteSync(o.q)}qs.shift();
+      if(ms<0)continue;if(o.n>2e4){const v=ms/o.n;RM.tp=RM.tp?Math.min(v,RM.tp+(v-RM.tp)*.05):v}RM.ar=clamp(RM.ar+(clamp(o.n*(RM.go?7:12)/Math.max(ms,.3),RM.ar*.4,RM.ar*1.8)-RM.ar)*.6,4e3,4e6)}
+    return qs.length<(tq?4:1)},
+  /* 둘레 그림을 한 장면에 조금씩 채운다: 보이는 조각부터, 그다음 둘레, 그다음 다른 자리 */
+  cbWork=(V,w,h)=>{const {gl,tq}=RM,now=performance.now(),PN=RM.pn,ck=[W,H,GQ,MB,ML,cbZb().toFixed(3)].join();
+    if(ck!==RM.ck){RM.ck=ck;RM.ct=now}else if(RM.ct&&now-RM.ct>350){RM.ct=0;for(const e of [0,1,2])cbFit(e)}
+    /* see: 가려는 자리에서 지금 보는 쪽이 한 번은 다 그려졌는지 */
+    cbMok();const c=cabZ>.5?1:0,q0=cbGet(c);RM.see=!!q0&&![...cbVis(q0,V)].some(t=>!q0.n[t]);if(!cbTick()||cabZs>0&&cabZs<1&&cbMv())return;
+    const mx=GQ>1?[8,8,3]:[6,6,3];if(!PN[c])PN[c]=cbPan(c);
+    const I=PN.map((p,e)=>p&&{p,e,s:p.nv<CBTX*CBTY*mx[e],vis:e===c?cbVis(p,V):null,o:cbQ(p,V,.5,.5)});let A=RM.ar,J=[];
+    while(A>400&&J.length<8){let bs=1e9,b=null;for(const i of I){if(!i||!i.s)continue;const {p,e,vis,o}=i;for(let t=0;t<CBTX*CBTY;t++){const n=p.n[t];if(n>=mx[e])continue;const d=Math.hypot(t%CBTX+.5-o[0],(t/CBTX|0)+.5-o[1]),v=e===c&&vis.has(t),x=n+(v?0:e===c?1.6:2.2)+d*(v?.02:.06)-(p.r[t]?.3:0);if(x<bs){bs=x;b=[p,t,v||e!==c]}}}
+      if(bs>2.6&&RM.par){const e=I[1-c]?I[2]||MB?-1:2:1-c;if(e>=0){PN[e]=cbPan(e);break}}if(!b)break;
+      const [p,t,v]=b,tw=p.w/CBTX,th=p.h/CBTY,y0=p.r[t],y1=Math.min(th,y0+Math.max(6,Math.round(A/tw)));J.push([p,t,y0,y1,p.n[t]]);A-=tw*(y1-y0);p.r[t]=y1>=th?0:y1;if(y1>=th){if(!p.n[t]++)p.b[t>>5]|=1<<(t&31);p.nv++;if(v)p.v++}}
+    if(!J.length)return;let px=0,o=0;if(tq){o=gl.createQuery();gl.beginQuery(tq.TIME_ELAPSED_EXT,o)}
+    for(const [p,t,y0,y1,n] of J){const tw=p.w/CBTX,th=p.h/CBTY,x=t%CBTX*tw,y=(t/CBTX|0)*th,B=rmBuf('tx',Math.max(tw,w),Math.max(th,h));px+=tw*(y1-y0);
+      rmTr(B,RM.pr.cab,{C:p.C,F:[1,0,0],T:[0,0,1],U:[0,1,0],f:1,h:0,z:1,e:[p.a+x/p.k,p.c+y/p.k,1/p.k,1/p.k]},n,0,y0,tw,y1);rmUp(p.S,B,x,y,0,y0,tw,y1,n)}
+    if(tq)gl.endQuery(tq.TIME_ELAPSED_EXT);else o=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);RM.qs.push({q:o,n:px,f:0});if((RM.jb=(RM.jb||0)+1)===10&&!RM.ct)RM.ct=now-400},
+  cbTx=(u,A,o)=>A.forEach((x,k)=>{const {gl}=RM;gl.activeTexture(gl.TEXTURE0+o+k);gl.bindTexture(gl.TEXTURE_2D,x);gl.uniform1i(u[(o?'vb':'va')+k],o+k)}),
+  cbSet=(n,w,h)=>{let S=RM[n];if(S&&(S.w!==w||S.h!==h)){rmFree(S);S=null}return S||(RM[n]=rmSet(w,h))},
+  cbKy=V=>[...V.F,...V.T].map(v=>v.toFixed(5)).join()+V.f.toFixed(2)+','+V.h.toFixed(2)+','+V.C[0].toFixed(4),
+  /* 둘레 그림이 아직 없을 때만 쓰는 작은 그림: 재 둔 속도로 5ms 안에 끝나는 크기 */
+  cbLo=(V,w,h)=>{const k=RM.tp?clamp(Math.sqrt(5/(RM.tp*w*h)),.24,.62):.34,ky=cbKy(V)+w;if(RM.lo&&(k>RM.lk*1.3||k<RM.lk*.72)){rmFree(RM.lo);RM.lo=null}if(!RM.lo){RM.lk=k;RM.lo=rmSet(Math.round(w*k),Math.round(h*k))}
+    const S=RM.lo;if(S.key!==ky){const B=rmBuf('tx',S.w,S.h);rmTr(B,RM.pr.cab,{...V,z:S.w/W},0,0,0,S.w,S.h);rmUp(S,B,0,0,0,0,S.w,S.h,0);S.key=ky}return S},
+  /* 둘레 그림 p에서 지금 보는 쪽을 S에 떠 온다. o: 아직 못 그린 조각을 메울 그림 */
+  cbRes=(S,p,o,V)=>{const {gl}=RM,m=RM.pr.cbr,u=m.u;gl.bindFramebuffer(gl.FRAMEBUFFER,S.fb);gl.viewport(0,0,S.w,S.h);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.useProgram(m.p);cbTx(u,p.S.t,0);cbTx(u,o.t,4);gl.activeTexture(gl.TEXTURE0);
+    gl.uniform4fv(u.uE,p.e);gl.uniform4f(u.uL,V.f,V.h,0,0);gl.uniform3fv(u.uF,V.F);gl.uniform3fv(u.uT,V.T);gl.uniform3fv(u.uU,V.U);gl.uniform2f(u.uR,W,H);gl.uniform2f(u.uS,S.w,S.h);gl.uniform2f(u.uB,1/o.w,1/o.h);gl.uniform2ui(u.uV,p.b[0]>>>0,p.b[1]>>>0);gl.drawArrays(gl.TRIANGLES,0,3)},
+  /* 보이는 쪽이 다 그려질 때까지는 불 꺼진 기관실을 보여 준다(셰이더가 준비된 뒤 길어도 3초 남짓) */
+  cbGo=()=>{if(RM.go)return true;const f0=carFrame(0),inv=v=>[v[0]*f0.ca+v[2]*f0.sa,v[1],v[2]*f0.ca-v[0]*f0.sa],[w,h]=cbWH();
+    cbWork({C:[10.1+5.9*cabZs,1.82-.22*cabZs,0],F:inv(CAM.F),T:inv(CAM.Rt),U:inv(CAM.U),f:CAM.f,h:H*CAM.cy},w,h);RM.gl.bindFramebuffer(RM.gl.FRAMEBUFFER,null);
+    /* 한도는 실제로 그려진 시간으로 잰다: 숨은 창에서 시간만 흘러도 덜 그려진 채 켜지지 않게 */
+    if(RM.g0===undefined)RM.g0=TN;if(RM.jb>9&&!RM.ct&&RM.see||TN-RM.g0>3.4)RM.go=1;return!!RM.go},
+  /* 이번 장면의 방 그림 한 장 */
+  cbView=(V,w,h)=>{const {gl,pr}=RM,z=cabZs,e=z<=0?0:z>=1?1:-1,p=e<0?null:cbGet(e);
+    if(p){const ky=e+'|'+p.w+'|'+p.v+'|'+cbKy(V),S=cbSet('vw',w,h);if(S.key===ky)return S;let all=true;for(const t of cbVis(p,V))if(!p.n[t]){all=false;break}
+      cbRes(S,p,all?p.S:cbLo(V,w,h),V);S.key=ky;return S}
+    if(!cbMv())return cbLo(V,w,h);
+    /* 걷는 중: 9ms 안에 끝날 크기로 그리고, 다른 프로그램 때문에 느려지면 한 단계씩 더 작게 */
+    const now=performance.now(),gp=now-(RM.wn||0);RM.wn=now;if(gp>200){if(RM.wd<15&&RM.wl)RM.wl--;RM.wd=16;RM.wc=0}else{RM.wd+=(gp-RM.wd)*.3;if(++RM.wc>4&&RM.wd>26&&RM.wl<3){RM.wl++;RM.wc=0}}
+    const [A,D,zl]=cbPr(z),kd=Math.max(.42,(RM.tp?clamp(Math.round(20*Math.sqrt(9/(RM.tp*.34*w*h)))/20,.5,1):1)*.82**RM.wl),S=kd>.94?cbSet('vw',w,h):cbSet('dl',Math.round(w*kd),Math.round(h*kd)),ky='m'+A.w+cbKy(V)+(A.v+D.v);if(S.key===ky)return S;
+    const qw=Math.ceil(S.w/8),qh=Math.ceil(S.h/8),Q=rmBuf('pz',qw,qh),X=rmBuf('tx',S.w,S.h),us=S.w/W,w1=zl*zl*(3-2*zl),m=pr.cbm,u=m.u;
+    rmTr(Q,pr.cbp,{...V,e:[6.4/(V.f*us),0,0,0],z:us/8},0,0,0,qw,qh);
+    gl.useProgram(m.p);cbTx(u,A.S.t,0);cbTx(u,D.S.t,4);gl.activeTexture(gl.TEXTURE14);gl.bindTexture(gl.TEXTURE_2D,Q.t);gl.uniform1i(u.uP,14);gl.activeTexture(gl.TEXTURE0);
+    gl.uniform4fv(u.uG,A.e);gl.uniform4fv(u.uH,D.e);gl.uniform4f(u.uI,A.C[0],A.C[1],0,1.002-w1);gl.uniform4f(u.uJ,D.C[0],D.C[1],0,.002+w1);gl.uniform4ui(u.uK,A.b[0]>>>0,A.b[1]>>>0,D.b[0]>>>0,D.b[1]>>>0);
+    rmTr(X,m,{...V,z:us},0,0,0,S.w,S.h);rmUp(S,X,0,0,0,0,S.w,S.h,0);S.key=ky;return S},
+  /* V: 방 좌표의 카메라, L: 빛 네 겹의 세기, hk: 방 그림을 다 그린 뒤 화면에 옮기기 전에 할 일 */
+  rmDraw=(V,L,hk)=>{const {c,gl,pr}=RM,[w,h]=cbWH(),cw=Math.round(W*DPR),ch=Math.round(H*DPR);if(c.width!==cw||c.height!==ch){c.width=cw;c.height=ch}
+    cbWork(V,w,h);const use=RM.cu=cbView(V,w,h),m=pr.cmp,u=m.u,lo=use===RM.lo;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,cw,ch);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.BLEND);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(m.p);gl.uniform2f(u.uL,lo?1/use.w:0,lo?1/use.h:0);use.t.forEach((x,k)=>{gl.activeTexture(gl.TEXTURE0+k);gl.bindTexture(gl.TEXTURE_2D,x)});gl.activeTexture(gl.TEXTURE0);gl.uniform1i(u.tA,0);gl.uniform1i(u.tB,1);gl.uniform1i(u.tC,2);gl.uniform1i(u.tD,3);gl.uniform3fv(u.wA,L[0]);gl.uniform3fv(u.wB,L[1]);gl.uniform3fv(u.wC,L[2]);gl.uniform3fv(u.wD,L[3]);gl.uniform4f(u.uV,L[4]||.55,(TN*60)%97,0,0);gl.uniform2f(u.uS,cw,ch);gl.drawArrays(gl.TRIANGLES,0,3);if(hk)hk();
+    g.drawImage(c,0,0,W,H)};/* ---------- engine room (cab view) ---------- */
+/* cabZ: 기관실에서 선 자리(0 뒤쪽, 1 운전석), cabR: 자리를 옮기며 고개를 앞으로 돌리는 중 */
+const cbFC=z=>{const pt=H>W*1.15;return[Math.max(Math.min(W*(.52+.1*z),H*(.92+(ML?.1:.18)*z)),pt?H*(.4+.12*z):0),.44+(pt?.15:ML?0:.06)*z]};
+/* 걷는 그림을 만들 수 없는 기기(핸드폰)나 아직 준비 중일 때: 눈을 한 번 감았다 뜨는 사이에 자리를 옮긴다 */
+const cabBl=()=>{const n=performance.now(),R=RM||{see:1};let k=n-cabK;if(k<170)R.bt=n;else if(k<300&&!R.see&&n-R.bt<1300){cabK=n-171;k=171}
+  const a=k<170?k/170:Math.max(0,1-(k-170)/250);if(k>420)cabK=0;return a*a*(3-2*a)};
+let cabZ=1,cabZs=1,cabR=0,cabQ=0,cabK=0,spdH=[],spdAt=0,admZ=.5,admZs=.5;
 const CBF=3.6,CBPF=[[-2,0],[-2.05,.5],[-2.04,1],[-1.94,1.45],[-1.74,1.85],[-1.45,2.18],[-1.05,2.42],[-.55,2.56],[0,2.6]],CBPR=CBPF.concat(CBPF.slice(0,-1).reverse().map(([l,y])=>[-l,y])),CBRIB=[9.9,10.8,11.7,12.6,13.5,14.4,15.3,16.2,17.1,18],CBSEG=[.58,.64,.7,.77,.85,.92,.98,1,1,.98,.92,.85,.77,.7,.64,.58];
 const CBWS=[[-1.66,.95],[1.66,.95],[1.6,1.25],[1.42,1.56],[1.18,1.8],[.9,1.99],[.45,2.09],[0,2.12],[-.45,2.09],[-.9,1.99],[-1.18,1.8],[-1.42,1.56],[-1.6,1.25]],CBWSS=18.38;
 const cbP=(s,l,y)=>carPt(0,s,l,CBF+y);
@@ -3561,20 +3679,17 @@ const cabScW=(p,kind,emg,ph)=>{const d=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]
   for(let i=0;i<N;i++){const a=i/N,b=Math.min(1,(i+1.2)/N),m=(a+b)/2,A=hz?at(0,m):at(m,0),B=hz?at(1,m):at(m,1),C=hz?at(.5,a):at(a,.5),D=hz?at(.5,b):at(b,.5),ex=B[0]-A[0],ey=B[1]-A[1],fx=D[0]-C[0],fy=D[1]-C[1],ox=C[0]-ex/2,oy=C[1]-ey/2;
     g.save();if(hz){const h=(b-a)*288;g.transform(ex/480,ey/480,fx/h,fy/h,ox,oy);g.drawImage(SCO,0,a*288,480,h,0,0,480,h)}else{const w=(b-a)*480;g.transform(fx/w,fy/w,ex/288,ey/288,ox,oy);g.drawImage(SCO,a*480,0,w,288,0,0,w,288)}g.restore()}
   g.restore()};
-/* 기관실 흔들림: 방 그림 전체를 옮기고 돌리는 양. 부른 뒤 카메라는 흔들리기 전 자리가 된다 */
-const cabShk=(q,jp0)=>{const S0=CAM,rp=cbP(15.2,0,1.25),p1=P(...rp);setCam(camS);const p0=P(...rp),dx=p1&&p0?clamp(p1[0]-p0[0],-W*.05,W*.05):0,dy=p1&&p0?clamp(p1[1]-p0[1],-H*.07,H*.07):0,rot=q*.004*Math.sin(jp0*.8),zm=1+2.3*Math.max(Math.abs(dx)/W,Math.abs(dy)/H)+Math.abs(rot)*1.2;return{S0,dx,dy,rot,zm}};
+/* 기관실 흔들림: 눈은 제자리에 두고 고개만 그만큼 돌린다. 앞서 쓰던 카메라를 돌려준다 */
+const cabShk=(q,jp0)=>{const S0=CAM,rp=cbP(15.2,0,1.25),p1=P(...rp);setCam(camS);const p0=P(...rp),a=p1&&p0?clamp(p1[0]-p0[0],-W*.05,W*.05)/CAM.f:0,b=p1&&p0?clamp(p1[1]-p0[1],-H*.07,H*.07)/CAM.f:0,r=q*.004*Math.sin(jp0*.8);
+  if(a||b||r){const {F,Rt,U}=CAM,F1=norm(F.map((v,i)=>v-Rt[i]*a+U[i]*b)),k=dot(Rt,F1),T0=norm(Rt.map((v,i)=>v-F1[i]*k)),U0=cross(T0,F1),c=Math.cos(r),s=Math.sin(r);CAM={...CAM,F:F1,Rt:T0.map((v,i)=>v*c+U0[i]*s),U:U0.map((v,i)=>v*c-T0[i]*s)}}return S0};
 /* 앞유리가 화면에서 차지하는 네모. 그 밖은 방 그림이 덮으므로 바깥을 그리지 않는다 */
-const cabBox=()=>{const q=G.mode==='run'?clamp(G.jud||0,0,1.2):0,{S0,dx,dy,rot,zm}=cabShk(q,G.judP||0),c=Math.cos(rot),s=Math.sin(rot);let a=1e9,b=1e9,d=-1e9,e=-1e9,ok=1;for(const [l,y] of CBWS){const p=P(...cbP(CBWSS,l*1.025,1.45+(y-1.45)*1.035));if(!p){ok=0;break}const u=(p[0]-W/2)*zm,v=(p[1]-H/2)*zm,X=W/2+dx+u*c-v*s,Y=H/2+dy+u*s+v*c;if(X<a)a=X;if(X>d)d=X;if(Y<b)b=Y;if(Y>e)e=Y}CAM=S0;if(!ok)return;const f=v=>Math.floor(v*DPR)/DPR;SB0=clamp(f(a-5),0,W-2);SB1=clamp(f(b-5),0,H-2);SB2=clamp(f(d+6),SB0+2,W);SB3=clamp(f(e+6),SB1+2,H)};
-let rmB=0,CBN=null;
+const cabBox=()=>{const S0=cabShk(G.mode==='run'?clamp(G.jud||0,0,1.2):0,G.judP||0);let a=1e9,b=1e9,d=-1e9,e=-1e9,ok=1;for(const [l,y] of CBWS){const p=P(...cbP(CBWSS,l*1.025,1.45+(y-1.45)*1.035));if(!p){ok=0;break}if(p[0]<a)a=p[0];if(p[0]>d)d=p[0];if(p[1]<b)b=p[1];if(p[1]>e)e=p[1]}CAM=S0;if(!ok)return;const f=v=>Math.floor(v*DPR)/DPR;SB0=clamp(f(a-5),0,W-2);SB1=clamp(f(b-5),0,H-2);SB2=clamp(f(d+6),SB0+2,W);SB3=clamp(f(e+6),SB1+2,H)};let rmB=0,CBN=null;
 const cabLit=(r,night,dt)=>{
-  if(fin||!camS||!rmReady('cab',RMCAB))return false;
+  if(fin||!camS||!rmReady('cab',RMCAB)||!cbGo())return false;
   const run=G.mode==='run',q=run?clamp(G.jud||0,0,1.2):0,jp0=G.judP||0,emg=!!(G.dry||G.fuel<=0),lF=lightF(),eb=q>.2&&(emB()||!!G.slam||G.bk>.2||(G.bkS||0)>.5),nx=nxHz(),f0=carFrame(0),
     warn=!!((nx&&!HZ[nx.k].stop&&hzKm(nx)<3&&!hzGd(nx))||(G.riot&&G.riot.eng)||G.press>85||emg||eb);
   spdAt+=dt;if(spdAt>.5){spdAt=0;spdH.push(G.v);if(spdH.length>60)spdH.shift()}
-  /* 흔들림은 방 그림 전체를 옮겨서 낸다 */
-  const {S0,dx,dy,rot,zm}=cabShk(q,jp0);
-  g.save();g.translate(W/2+dx,H/2+dy);g.rotate(rot);g.scale(zm,zm);g.translate(-W/2,-H/2);
-  const wr=CBWS.map(([l,y])=>cbP(CBWSS,l*1.025,1.45+(y-1.45)*1.035)),sF=Math.max(q,.75*(G.slip||0),.9*Math.min(1,NSG.a)*Math.min(1,G.v))*(.35+.65*Math.max(0,Math.sin(jp0)))*(.55+.45*R());
+  const S0=cabShk(q,jp0);g.save();  const wr=CBWS.map(([l,y])=>cbP(CBWSS,l*1.025,1.45+(y-1.45)*1.035)),sF=Math.max(q,.75*(G.slip||0),.9*Math.min(1,NSG.a)*Math.min(1,G.v))*(.35+.65*Math.max(0,Math.sin(jp0)))*(.55+.45*R());
   g.beginPath();g.rect(-80,-80,W+160,H+160);ringN(wr);g.fillStyle='#04070b';g.fill('evenodd');
   /* 제동 불꽃이 앞유리 아래로 튄다 */
   if(sF>.02){g.save();g.beginPath();if(ringN(wr)){g.clip();g.globalCompositeOperation='lighter';
@@ -3585,10 +3700,10 @@ const cabLit=(r,night,dt)=>{
   const scr=CBSCR.map(o=>[dist(cbP(...o.c)),o]).sort((a,b)=>b[0]-a[0]),Q=monOk()?[]:null;
   for(const [,o] of scr){const w=o.q.map(v=>cbP(...v)),p=w.map(v=>P(...v));if(p.some(v=>!v)){polyN(w,emg?'#2a0c0a':'#0a2a4a');continue}
     if((p[1][0]-p[0][0])*(p[3][1]-p[0][1])-(p[1][1]-p[0][1])*(p[3][0]-p[0][0])<=0)continue;const al=eb&&o.big;if(Q)Q.push([o,p,al?9:o.k,emg||al]);else cabScW(p,al?9:o.k,emg||al,o.ph)}
-  const inv=v=>[v[0]*f0.ca+v[2]*f0.sa,v[1],v[2]*f0.ca-v[0]*f0.sa],C=CAM.C,V={C:inv([C[0]-f0.xm,C[1]-CBF,C[2]-f0.zm]),F:inv(CAM.F),T:inv(CAM.Rt),U:inv(CAM.U),f:CAM.f,h:H*CAM.cy};
+  const inv=v=>[v[0]*f0.ca+v[2]*f0.sa,v[1],v[2]*f0.ca-v[0]*f0.sa],V={C:[10.1+5.9*cabZs,1.82-.22*cabZs,0],F:inv(CAM.F),T:inv(CAM.Rt),U:inv(CAM.U),f:CAM.f,h:H*CAM.cy};
   rmB=Math.min(1,rmB+dt/1.5);const bt=rmB>=1?1:clamp(rmB*1.15-.1,0,1)*(nz(RT,rmB*31)>.42+.3*(1-rmB)?1:.12),fk=emg?.85+.15*Math.sin(TN*2.2):1-clamp(q,0,1)*(eb?1:.2)*(.16+(nz(RT,TN*19)>.6?.5:0)),L=(emg?.17:clamp(.3+.7*lF,0,1)*Math.min(1,.62+.38*r))*fk*bt*(G.cabL===0?.1:1),
     D=(1-night)*(G.bliz>0?.72:1)*(1-.35*(G.wt||0)),hl=G.hl?.09*night:0,rB=warn?Math.pow(.5+.5*Math.sin(TN*(eb?10:5.5)),3):0;
-  const LW=[emg?[L*1.25,L*.6,L*.5]:[L,L*.985,L*.965],[.92*D+.03*night+hl+1.7*sF,.97*D+.045*night+hl+.78*sF,1.06*D+.085*night+hl*.9+.22*sF],[rB*1.5,rB*1.5,rB*1.5],emg?[1.3,.32,.2]:eb?[1.15,.75,.8]:[1,1,1],.5+.3*night];rmDraw('cab',V,LW,Q&&Q.length?()=>monDraw(Q):0)();
+  const LW=[emg?[L*1.25,L*.6,L*.5]:[L,L*.985,L*.965],[.92*D+.03*night+hl+1.7*sF,.97*D+.045*night+hl+.78*sF,1.06*D+.085*night+hl*.9+.22*sF],[rB*1.5,rB*1.5,rB*1.5],emg?[1.3,.32,.2]:eb?[1.15,.75,.8]:[1,1,1],.5+.3*night];rmDraw(V,LW,Q&&Q.length?()=>monDraw(Q):0);
   /* 움직이는 부품과 불빛 */
   const lf=clamp(L*(1-.1*night)+.12+.25*D,0,1.05),K=(cc,m=1)=>`rgb(${cc.map(v=>Math.round(clamp(v*lf*m,0,255))).join(',')})`,pxs=(p,m)=>Math.max(.7,m*CAM.f/Math.max(.25,dist(p)));
   lvDraw(V,LW,dt);
@@ -3602,7 +3717,7 @@ const cabLit=(r,night,dt)=>{
 };
 const drawCab=(r,night,dt)=>{if(cabLit(r,night,dt))return;
   const z=cabZs,csS=10.1+5.9*z,f0=carFrame(0),emg=!!(G.dry||G.fuel<=0),lF=lightF(),
-    L=(emg?.32:clamp(.3+.7*lF,0,1)*Math.min(1,.62+.38*r))*(GQ>0&&!rmOff&&RM&&!rmB&&TN<20?.06:1)*(G.cabL===0?.25:1),lf=clamp(L*(1-.18*night)+.1,0,1.1),tint=emg?[1.3,.56,.5]:[1,1,1];
+    L=(emg?.32:clamp(.3+.7*lF,0,1)*Math.min(1,.62+.38*r))*(GQ>0&&!rmOff&&RM&&!rmB&&(TN<20||RM.wm>3)?.06:1)*(G.cabL===0?.25:1),lf=clamp(L*(1-.18*night)+.1,0,1.1),tint=emg?[1.3,.56,.5]:[1,1,1];
   spdAt+=dt;if(spdAt>.5){spdAt=0;spdH.push(G.v);if(spdH.length>60)spdH.shift()}
   const K=(cc,m=1)=>`rgb(${cc.map((v,j)=>Math.round(clamp(v*lf*m*tint[j],0,255))).join(',')})`;
   const gl=[],it=[],put=(s,l,y,fn)=>it.push([dist(cbP(s,l,y)),fn]);
@@ -3795,7 +3910,9 @@ vec2 env(vec3 p,vec3 r,float ro){
 vec3 tone(vec3 x){vec2 q=(gl_FragCoord.xy/uS.xy-.5)*vec2(1.1,.95);x*=1.-uS.w*dot(q,q)*2.;x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);return pow(clamp(x,0.,1.),vec3(1./2.2));}
 void main(){
   vec3 p=vP,V=uC-p;float dc=length(V);V/=dc;
-  if(uS.z>.5&&dc>texture(uZ,gl_FragCoord.xy/uS.xy).a*24.+.17)discard;
+  /* 책상 면 아래로 들어간 레버 밑동은 그리지 않는다 */
+  if(p.x>17.&&p.y<.8+(p.x-17.02)*.09)discard;
+  if(uS.z>.5){float zq=texture(uZ,gl_FragCoord.xy/uS.xy).a;if(dc>zq*zq*24.+.1)discard;}
   if(vI==10){o=vec4(0.,0.,0.,uLm.w*smoothstep(1.,.05,length(vO.xz)));return;}
   vec3 n=normalize(vN);if(dot(n,V)<0.)n=-n;
   if(vI==13){float f=.045+.95*pow(1.-max(dot(n,V),0.),5.);vec2 e=env(p,reflect(-V,n),.05);vec3 x=vec3(1.,.975,.93)*e.x*f*wA+vec3(.85,.93,1.)*e.y*f*wB;o=vec4(tone(x*.8),0.);return;}
@@ -4005,7 +4122,7 @@ const lvCab=(L,night,dt,warn,emg)=>{if(RM)RM.cu=null;const f0=carFrame(0),inv=v=
 const evXY=ev=>{const rc=cv.getBoundingClientRect();return[ev.clientX-rc.left,ev.clientY-rc.top]},
   hitCab=ev=>{const [x,y]=evXY(ev);let b=null,d=1;for(const h of cabHit){const q=Math.hypot(x-h.x,y-h.y)/h.r;if(q<d){d=q;b=h}}return b},
   /* 운전석에 앉기 / 일어나 기관실 전체 보기 */
-  seatGo=()=>{cabZ=cabZ>.5?0:1;orb={y:0,p:0,z:1};LVR.hi='';ui(true)};
+  seatGo=()=>{cabZ=cabZ>.5?0:1;cabR=1;LVR.hi='';ui(true)};
 let TN=0;
 const GSC=new Map();
 const glowSpr=(x,y,rx,ry,c,a,k=1)=>{if(sgM===2){const q=Array.isArray(c)?c:String(c).split(',').map(Number);sgPut(x,y,rx,0,0,ry,55,g.globalCompositeOperation==='lighter'?-1:0,q[0]/255,q[1]/255,q[2]/255,clamp(a,0,1)*k);return}const q=(Array.isArray(c)?c:String(c).split(',').map(Number)).map(v=>Math.min(255,Math.max(0,Math.round(v/12)*12))),key=q.join(',');let s=GSC.get(key);
@@ -7751,7 +7868,8 @@ const bgDraw=night=>{
   const b=sbPx(w,h);gl.enable(gl.SCISSOR_TEST);gl.scissor(b[0],b[4],b[2],b[3]);gl.drawArrays(gl.TRIANGLES,0,3);g.drawImage(c,b[0],b[1],b[2],b[3],b[0]*W/w,b[1]*H/h,b[2]*W/w,b[3]*H/h);return true};
 /* 느린 기기에서는 해상도를 스스로 낮추고, 여유가 생기면 되돌린다. 낮춰도 빨라지지 않으면 원래대로 둔다 */
 let aqT=0,aqF=0,aqL=0,aqG=0,aqB=0,aqU=-1e9,aqOff=0,aqNo=0;
-const bgTune=dt=>{if(document.hidden||dt>.25||(RL&&RL.job&&RL.job.ph<4&&inVw(view))){aqT=aqF=aqL=0;return}aqT+=dt;aqF++;if(dt>.027)aqL++;if(aqT<2.5)return;
+/* 켠 직후와 기관실 둘레 그림을 채우는 동안 느린 것은 세지 않는다: 그때 해상도를 낮추면 한참 흐리게 보인다 */
+const bgTune=dt=>{if(document.hidden||dt>.25||TN<8||TN<40&&RM&&RM.qs.length||view==='cab'&&cabZs>0&&cabZs<1||(RL&&RL.job&&RL.job.ph<4&&inVw(view))){aqT=aqF=aqL=0;return}aqT+=dt;aqF++;if(dt>.027)aqL++;if(aqT<2.5)return;
   const m=aqT/aqF,lt=aqL/aqF,t=performance.now();aqT=aqF=aqL=0;if(t<aqOff)return;
   if(m>.0215&&lt>.28){aqG=0;if(t-aqU<12e3)aqNo=t+9e4;if(aqI<3){if(!aqI)aqB=m;aqI=Math.min(3,aqI+(m>.04?2:1));fitCv()}else if(m>aqB*.85){aqI=0;aqOff=t+9e4;fitCv()}}
   else if(m<.0185&&aqI&&t>aqNo){if(++aqG>4){aqG=0;aqI--;aqU=t;fitCv()}}else aqG=0};
@@ -7795,16 +7913,20 @@ const mkMound=()=>{const c=mkCv(288,216),x=c.getContext('2d'),sx=138.5,sy=372.4,
   const q=x.createLinearGradient(-.62,-.44,.62,.02);q.addColorStop(0,'rgb(250,252,254)');q.addColorStop(.5,'rgb(229,236,243)');q.addColorStop(1,'rgb(176,191,208)');x.fillStyle=q;x.beginPath();for(let k=0;k<=48;k++){const p=top(Math.PI*(1-k/48));k?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1])}x.lineTo(1,.012);x.lineTo(-1,.012);x.closePath();x.fill();
   const b=x.createLinearGradient(0,-.01,0,.13);b.addColorStop(0,'rgba(208,218,228,1)');b.addColorStop(1,'rgba(222,230,238,0)');x.fillStyle=b;x.beginPath();x.ellipse(0,0,1,.13,0,0,Math.PI);x.fill();
   x.strokeStyle='rgba(158,176,198,.32)';x.lineWidth=.012;for(let k=0;k<5;k++){x.beginPath();const y=-.05-.06*k,w=Math.sqrt(1-Math.pow(-y/.42,2))*.82;for(let j=0;j<=14;j++){const u=-w+2*w*j/14,v=y+.02*Math.sin(j*.9+k*2)+.05*u*u;j?x.lineTo(u,v):x.moveTo(u,v)}x.stroke()}return c};
-const sgUp=(S,e)=>{const {gl}=RM,a=S[e[0]],c=e[0]==='p'?puffImg(e[2],e[3],e[4]):e[0]==='g'&&e[1]===6?mkMound():spBase(e[0],e[1]).m[0];let s=c;if(c.width!==a.w||c.height!==a.h){s=mkCv(a.w,a.h);const x=s.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,a.w,a.h)}sgTex(a,e[1],s);a.d=1};
-const sgTex=(a,k,s)=>{const {gl}=RM;gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,a.t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,k,a.w,a.h,1,gl.RGBA,gl.UNSIGNED_BYTE,s);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.activeTexture(gl.TEXTURE0)};
+const sgIm=e=>e[0]==='p'?puffImg(e[2],e[3],e[4]):e[0]==='g'&&e[1]===6?mkMound():spBase(e[0],e[1]).m[0];
+/* 올릴 때마다 그래픽카드를 기다려야 하므로, 같은 종류는 세로로 이어 붙여 한 번에 올린다. 못 받는 기기면 한 장씩 */
+const sgSt=(S,L)=>{const {gl}=RM,k=L[0][0],a=S[k],n=L.length;if(!S.k){S.k=mkCv(a.w,a.h*n);S.kx=S.k.getContext('2d');S.kx.imageSmoothingQuality='high';S.kn=0}const e=L[S.kn];S.kx.drawImage(sgIm(e),0,e[1]*a.h,a.w,a.h);if(++S.kn<n)return false;
+  if(!S.ko)gl.getError();if(S.ko!==2)sgTex(a,0,S.k,n);a.d=1;S.k=S.kx=null;if(!S.ko)S.ko=gl.getError()?2:1;if(S.ko===2)for(const e of L)sgUp(S,e);return true};
+const sgUp=(S,e)=>{const {gl}=RM,a=S[e[0]],c=sgIm(e);let s=c;if(c.width!==a.w||c.height!==a.h){s=mkCv(a.w,a.h);const x=s.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,a.w,a.h)}sgTex(a,e[1],s);a.d=1};
+const sgTex=(a,k,s,n=1)=>{const {gl}=RM;gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D_ARRAY,a.t);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,k,a.w,a.h,n,gl.RGBA,gl.UNSIGNED_BYTE,s);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.activeTexture(gl.TEXTURE0)};
 const sgMip=S=>{const {gl}=RM;gl.activeTexture(gl.TEXTURE6);for(const k of ['t','r','g','p','x'])if(S[k].d){S[k].d=0;gl.bindTexture(gl.TEXTURE_2D_ARRAY,S[k].t);gl.generateMipmap(gl.TEXTURE_2D_ARRAY)}gl.activeTexture(gl.TEXTURE0)};
 /* 준비가 됐는지. 그림은 몇 장면에 나눠 올리고, 다 올릴 때까지는 예전 방법으로 그린다 */
 const sgOk=()=>{if(!gxOn||!RM||!GX)return false;const q=rmProg('sg',SGF,['uS','uZ','uA','uB','uE','uD','uT','uG','uN','uV','uAt'],SGV);if(!rmOk(q))return false;const {gl}=RM;let S=RM.sg;
   if(!S){const mk=(w,h,n)=>{const t=gl.createTexture(),A=gl.TEXTURE_2D_ARRAY;gl.activeTexture(gl.TEXTURE6);gl.bindTexture(A,t);gl.texStorage3D(A,Math.floor(Math.log2(Math.max(w,h)))+1,gl.RGBA8,w,h,n);gl.texParameteri(A,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(A,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(A,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(A,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.activeTexture(gl.TEXTURE0);return{t,w,h,d:0}},m=MB?2:1;
     S=RM.sg={q:[],hi:0,on:0,t:mk(400/m,560/m,6),r:mk(1000/m,600/m,6),g:mk(288,216,7),p:mk(112,112,32),x:mk(256,64,24),tl:new Map(),v:gl.createVertexArray(),b:gl.createBuffer(),n:0};
     gl.bindVertexArray(S.v);gl.bindBuffer(gl.ARRAY_BUFFER,S.b);for(let k=0;k<4;k++){gl.enableVertexAttribArray(k);gl.vertexAttribPointer(k,4,gl.FLOAT,false,64,k*16);gl.vertexAttribDivisor(k,1)}gl.bindVertexArray(null);
-    for(let v=0;v<6;v++)S.q.push(['t',v],['r',v],['g',v]);S.q.push(['g',6]);for(let k=0;k<4;k++)for(let s=0;s<4;s++)for(const n of [0,7])S.q.push(['p',k*4+s+(n?16:0),k,n,s])}
-  if(S.q.length){const t0=performance.now();do sgUp(S,S.q.shift());while(S.q.length&&performance.now()-t0<3);if(!S.q.length){sgMip(S);S.on=1}}
+    const pq=[];for(let k=0;k<4;k++)for(let s=0;s<4;s++)for(const n of [0,7])pq.push(['p',k*4+s+(n?16:0),k,n,s]);S.q.push([0,1,2,3,4,5].map(v=>['t',v]),[0,1,2,3,4,5].map(v=>['r',v]),[0,1,2,3,4,5,6].map(v=>['g',v]),pq)}
+  if(S.q.length){const t0=performance.now();do{if(sgSt(S,S.q[0])){S.q.shift();break}}while(performance.now()-t0<3);if(!S.q.length){sgMip(S);S.on=1}}
   /* 바위는 촘촘한 그림이 마련되는 대로 바꿔 끼운다 */
   else if(S.hi<6){const B=spBase('r',S.hi);if(B.hi){sgUp(S,['r',S.hi]);sgMip(S);S.hi++}}
   return !!S.on};
@@ -7966,7 +8088,7 @@ const draw=dt=>{
   if(gR){g=gR;gR=null}g.setTransform(DPR,0,0,DPR,0,0);glows=[];occH=[];SB0=SB1=0;SB2=W;SB3=H;sgM=sgN=0;
   const night=nightF(),run=G.mode==='run'||G.mode==='end',u=G.v/60*UPK,r=fin?fin.pw:ratio(),cab=V==='cab',inV=inVw(V),fp=cab||inV,sils=[],dark=!!fin&&fin.pw<.4;
   gxOn=gxReady();TSP=gxOn&&!fp;g3v=gxOn&&!inV;terStr();lsUp(dt);RG=gxOn?1.2:.72;TLX=carXm(LA())-CL/2;if(gxOn&&cab)trPre();if(gxOn)thPre();
-  const sgo=sgOk();sgS=sgo&&gxOn&&!inV;sgI0=sgI1=sgI2=sgFt=0;const cbx=cab&&!fin&&!!camS&&gxOn&&rmReady('cab',RMCAB);if(cbx){cabBox();g.save();g.beginPath();g.rect(SB0,SB1,SB2-SB0,SB3-SB1);g.clip()}
+  const sgo=sgOk();sgS=sgo&&gxOn&&!inV;sgI0=sgI1=sgI2=sgFt=0;const cbx=cab&&!fin&&!!camS&&gxOn&&rmReady('cab',RMCAB)&&!!RM.go;if(cbx){cabBox();g.save();g.beginPath();g.rect(SB0,SB1,SB2-SB0,SB3-SB1);g.clip()}
   if(run){scroll+=u*dt;{const lk=1-(G.jud>.1&&!(G.slip>.05)?.8*G.jud*(.5+.5*Math.sin(G.judP)):0),w=Math.min(u,6+u*.12)*dt*lk;WA+=w;WAL+=w+(G.slip||0)*24*dt}if(u>0){const m=u*dt;for(const f of prints)f.x-=m;for(const p of crew)if(p.st!=='wait'&&p.st!=='exit'&&p.st!=='enter')p.x-=m;for(const p of lost)p.x-=m;for(const c of chunks)c.x-=m}}
   setEnv(night);FOG=lsFog(night);spFog();
   /* 밤 어둡기: 배경에 먼저 깔고, 조각은 하나씩 같은 만큼 어둡게 한다 */
@@ -8084,13 +8206,13 @@ const draw=dt=>{
   if(cbx){g.restore();SB0=SB1=0;SB2=W;SB3=H}if(cab)drawCab(r,nI,dt);
   if(boomF>0){g.fillStyle=`rgba(255,196,140,${(boomF*.45).toFixed(3)})`;g.fillRect(0,0,W,H);boomF=Math.max(0,boomF-dt*1.4)}
   if(fin&&fin.frost>0)drawIce(fin.frost);
-  if(V==='tele')telMask();if(nap)napLid();if(CPA.blk>.01&&view==='cap'){g.fillStyle=`rgba(6,4,3,${CPA.blk.toFixed(3)})`;g.fillRect(0,0,W,H)}
-  if(!cab&&!rmOn&&V!=='tele'){g.fillStyle=vig;g.fillRect(0,0,W,H)}if(!rmOn&&TSP!==null)rmIdle(cab?2:3,cab?2.5:4);
+  if(V==='tele')telMask();if(nap)napLid();if(cabK&&cab){g.fillStyle=`rgba(6,7,9,${cabBl().toFixed(3)})`;g.fillRect(0,0,W,H)}if(CPA.blk>.01&&view==='cap'){g.fillStyle=`rgba(6,4,3,${CPA.blk.toFixed(3)})`;g.fillRect(0,0,W,H)}
+  if(!cab&&!rmOn&&V!=='tele'){g.fillStyle=vig;g.fillRect(0,0,W,H)}if(!rmOn&&TSP!==null&&!(cab&&cabZs>0&&cabZs<1))rmIdle(cab?2:3,cab?2.5:4);
 };
 const pickCar=i=>{if(!att(i))return;G.sel=i;if(!MB&&!FOLD.car)$('carp').classList.remove('folded');if(view==='over')setView('near');else if(view==='in'){camS=null;orb={y:0,p:0,z:1}}if(MB)mSet('car');else ui(true)};
 /* 손가락 자리(PTS), 두 손가락 사이 거리(pz) */
 let held=null,pz=0;const PTS=new Map(),pzD=()=>{const [a,b]=[...PTS.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])};
-const zoomBy=k=>{if(fin)return;const q=Math.log(k)*1.3;if(view==='cab')cabZ=clamp(cabZ+q,0,1);else if(view==='adm')admZ=clamp(admZ+q,0,1);else if(view==='in')inZ=clamp(inZ+q,0,1);else if(view==='cap')cpZ=clamp(cpZ+q,0,1);else orb.z=clamp(orb.z/k,.3,2.6)};
+const zoomBy=k=>{if(fin)return;const q=Math.log(k)*1.3;if(view==='cab'){cabQ=clamp(cabQ+q,-.3,.3);if(Math.abs(cabQ)>.15){cabZ=cabQ>0?1:0;cabQ=0}}else if(view==='adm')admZ=clamp(admZ+q,0,1);else if(view==='in')inZ=clamp(inZ+q,0,1);else if(view==='cap')cpZ=clamp(cpZ+q,0,1);else orb.z=clamp(orb.z/k,.3,2.6)};
 cv.addEventListener('pointerdown',ev=>{
   if(!AC&&sndOn)sndInit();
   if(G.mode==='end')return;
@@ -8128,9 +8250,9 @@ const endDrag=ev=>{
   if(hit>=0)pickCar(hit);else if(MB&&mTab)mSet('');
 };
 addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
-cv.addEventListener('wheel',ev=>{ev.preventDefault();if(view==='cab'&&!fin){cabZ=clamp(cabZ+(ev.deltaY<0?.25:-.25),0,1);return}if(view==='adm'&&!fin){admZ=clamp(admZ+(ev.deltaY<0?.2:-.2),0,1);return}if(view==='in'&&!fin){inZ=clamp(inZ+(ev.deltaY<0?.14:-.14),0,1);return}if(view==='cap'&&!fin){cpZ=clamp(cpZ+(ev.deltaY<0?.14:-.14),0,1);return}if(view==='cab'||inVw(view)||fin)return;orb.z=clamp(orb.z*Math.exp(ev.deltaY*.0012),.3,2.6)},{passive:false});
+cv.addEventListener('wheel',ev=>{ev.preventDefault();if(view==='cab'&&!fin){cabZ=ev.deltaY<0?1:0;return}if(view==='adm'&&!fin){admZ=clamp(admZ+(ev.deltaY<0?.2:-.2),0,1);return}if(view==='in'&&!fin){inZ=clamp(inZ+(ev.deltaY<0?.14:-.14),0,1);return}if(view==='cap'&&!fin){cpZ=clamp(cpZ+(ev.deltaY<0?.14:-.14),0,1);return}if(view==='cab'||inVw(view)||fin)return;orb.z=clamp(orb.z*Math.exp(ev.deltaY*.0012),.3,2.6)},{passive:false});
 cv.addEventListener('dblclick',ev=>{if(view==='cab'&&hitCab(ev))return;orb={y:0,p:0,z:1}});const VIEWS=['over','near','side','front','cab','in','adm','cap'];
-const setView=v=>{const fq=x=>x==='cab'||inVw(x);lvDrop();LVR.hv=-1;LVR.hi='';LVR.tp=['',0];dkT=null;cv.style.cursor='';if(fq(v)||fq(view))camS=null;cpT=0;cpZ=cpZs=0;cpE=cpM=null;cpD=0;nap=null;if(cpI>7)cpI=1;CPA.rset();if(v==='cab'&&view!=='cab')cabZs=cabZ;view=v;orb={y:0,p:0,z:1};document.body.classList.toggle('cabv',v==='cab');document.body.classList.toggle('admv',v==='adm');document.body.classList.toggle('capv',v==='cap');[...$('vw').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));dock();if(G)ui(true)};
+const setView=v=>{const fq=x=>x==='cab'||inVw(x);lvDrop();LVR.hv=-1;LVR.hi='';LVR.tp=['',0];dkT=null;cv.style.cursor='';if(fq(v)||fq(view))camS=null;cpT=0;cpZ=cpZs=0;cpE=cpM=null;cpD=0;nap=null;if(cpI>7)cpI=1;CPA.rset();if(v==='cab'&&view!=='cab')cabZs=cabZ;cabK=0;view=v;orb={y:0,p:0,z:1};document.body.classList.toggle('cabv',v==='cab');document.body.classList.toggle('admv',v==='adm');document.body.classList.toggle('capv',v==='cap');[...$('vw').children].forEach(b=>b.classList.toggle('on',b.dataset.v===v));dock();if(G)ui(true)};
 $('vw').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&b.dataset.v){if(MB)mSet('');if(b.dataset.v==='cab'&&view==='cab')seatGo();else setView(b.dataset.v)}});
 
 /* ---------- sound ---------- */
@@ -9130,7 +9252,7 @@ const boot=d=>{
   if(a){try{svN=+localStorage.getItem(SVK+'-n')||0}catch(e){}svWr('-n',svN+1);if(svN>2){svWr('-old',JSON.stringify(a));svRm('-auto');a=null}}
   try{if(h)unpack(h,0);else if(a&&unpack(a,1))add(`지난 운행을 잇는다 · ${G.day}일째 ${Math.floor(G.dist)}km`,'good')}catch(e){console.error(e);newGame();setView('cab')}
   svB0={d:G.dist,rid:G.rid,t:h?Date.now():a?a.t:0};if(a)svAt=a.t;setTimeout(svCloud,1200);
-  const ro=new ResizeObserver(resize);ro.observe(cv);resize();
+  const ro=new ResizeObserver(resize);ro.observe(cv);resize();if(view==='cab')rmReady('cab',RMCAB);
   let last=performance.now();
   let lst0=performance.now();const tick=n=>{requestAnimationFrame(tick);/* 주사율이 높은 화면에서도 1초에 60번 안팎만 그린다 */if(n-last<9.5)return;const dt=Math.min((n-last)/1000,.05);last=n;if(G.mode==='run')step(dt);else if(G.mode==='end')endStep(dt);svTick(dt);if(nap)napStep(dt);bgTune((n-lst0)/1000);lst0=n;try{sndStep(dt)}catch(e){}try{draw(dt)}catch(e){g.globalCompositeOperation='source-over';g.globalAlpha=1;console.error(e)}ui()};
   requestAnimationFrame(tick);
